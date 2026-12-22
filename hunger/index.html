@@ -126,7 +126,7 @@ function renderPile(){var agg={},tp=0,n=0;
  st.innerHTML=PK?'signed as <b>'+esc(NPUB||PK.slice(0,24)+'…')+'</b> — <a href="#" id="impns">import nsec</a> · <a href="#" id="frogout">leave the pile</a>':'sign in with a nostr extension ("nostr login" above), or <a href="#" id="impns">import nsec</a> to feed the pile.';
  pile.appendChild(st);
  var g=document.createElement('div');g.className='compendium717_grid__WBdWt';
- var ids=[].map.call(cells,function(a){return a.getAttribute('data-id')});ids.sort(function(a,b){return (agg[b]?agg[b].t:0)-(agg[a]?agg[a].t:0)});ids.forEach(function(id){var o=agg[id]||{t:0,who:[]};
+ var ids=Object.keys(agg).sort(function(a,b){return agg[b].t-agg[a].t});ids.forEach(function(id){var o=agg[id];
   var src=document.querySelector('a[data-id="'+id+'"]');
   var d=document.createElement('div');d.className='compendium717_gridCell__qNga7 compendium717_gridCellW__6oxWn';
   if(PK&&stashes[PK]&&stashes[PK].s[id]>0)d.style.outline='1px solid #ffd76a';
