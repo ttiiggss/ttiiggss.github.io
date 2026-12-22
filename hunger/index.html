@@ -85,7 +85,7 @@ function hx(b){return [].map.call(b,function(x){return (x+256).toString(16).slic
 function unhx(h){return new Uint8Array(h.match(/../g).map(function(x){return parseInt(x,16)}))}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]})}
 var NB;function noble(){return NB||(NB=Promise.all([import('/hunger/vendor/noble-curves@1.6.0-secp256k1.js'),import('/hunger/vendor/noble-hashes@1.5.0-sha2.js'),import('/hunger/vendor/scure-base@1.1.9.js')]))}
-function digest(s){return crypto.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(hx):noble().then(function(m){return hx(m[1].sha256(s))})}
+function digest(s){return crypto.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return hx(new Uint8Array(b))}):noble().then(function(m){return hx(m[1].sha256(s))})}
 function ser(ev){return JSON.stringify([0,ev.pubkey,ev.created_at,ev.kind,ev.tags,ev.content])}
 var pileTab=document.createElement('a');pileTab.className='compendium717_tab__8zRoH';pileTab.href='#pile';pileTab.textContent='The Pile';tabsBar.appendChild(pileTab);
 function mkTabBtn(t){var b=document.createElement('button');b.type='button';b.className='stashchip';b.textContent=t;tabsBar.appendChild(b);return b}
@@ -99,11 +99,12 @@ function logout(){PK='';SK='';NPUB='';['hunger-frog','hunger-nsec','hunger-npub'
 extBtn.onclick=function(){var b=this;if(SK)return;if(!window.nostr){b.textContent='no nostr extension';b.title='install Alby/nos2x, or import an nsec on The Pile tab';return}
  window.nostr.getPublicKey().then(function(p){PK=p;SK='';NPUB='';localStorage.setItem('hunger-frog',p);localStorage.removeItem('hunger-nsec');localStorage.removeItem('hunger-npub');setLogin();queue()},function(){b.textContent='login rejected'})};
 var rqueueT;queueR=function(){clearTimeout(rqueueT);rqueueT=setTimeout(renderPile,300)};
+var lastPub=0;
 function queue(){if(PK){clearTimeout(pt);pt=setTimeout(pub,800)}}
-function pub(){if(!PK)return;var ev={pubkey:PK,kind:30078,created_at:Math.floor(Date.now()/1e3),tags:[['d','hunger-stash']],content:JSON.stringify(S)};
+function pub(){if(!PK)return;var now=Date.now();if(now-lastPub<16000){clearTimeout(pt);pt=setTimeout(pub,16000-(now-lastPub)+200);return}lastPub=now;var ev={pubkey:PK,kind:30078,created_at:Math.floor(Date.now()/1e3),tags:[['d','hunger-stash']],content:JSON.stringify(S)};
 digest(ser(ev)).then(function(id){ev.id=id;
  return SK?noble().then(function(m){return hx(m[0].schnorr.sign(id,SK))}):window.nostr.signEvent(ev).then(function(s){return s.sig})
-}).then(function(sig){ev.sig=sig;socks.forEach(function(w){w.readyState==1&&w.send(JSON.stringify(['EVENT',ev]))})}).catch(function(){})}
+}).then(function(sig){ev.sig=sig;socks.forEach(function(w){w.readyState==1&&w.send(JSON.stringify(['EVENT',ev]))});stashes[PK]={t:ev.created_at,s:S};renderPile()}).catch(function(){})}
 function conn(u){var ws;try{ws=new WebSocket(u)}catch(e){return}socks.push(ws);
  ws.onopen=function(){ws.send(JSON.stringify(['REQ','pile',{kinds:[30078],'#d':['hunger-stash']}]));askProf(ws)};
  ws.onmessage=function(m){try{var f=JSON.parse(m.data);
@@ -121,7 +122,7 @@ function renderPile(){var agg={},tp=0,n=0;
  pileTab.innerHTML='The Pile<i class="compendium717_tabN__6n8zu">'+tp+'</i>';
  pile.innerHTML='';
  var h=document.createElement('h1');h.className='compendium717_h__U4jWb';h.textContent='The Collective Pile';pile.appendChild(h);
- var ip=document.createElement('p');ip.className='compendium717_itemsIntro__4yhd2';ip.textContent=n+' frogs have pitched '+tp+' items into the collective pile.';pile.appendChild(ip);
+ var ip=document.createElement('p');ip.className='compendium717_itemsIntro__4yhd2';ip.textContent=n+' frogs have pitched '+tp+' items into the collective pile.'+(socks.some(function(w){return w.readyState==1})?'':' RELAY OFFLINE — you must be on the tailnet for the pile to sync.');pile.appendChild(ip);
  var st=document.createElement('p');st.className='compendium717_itemsIntro__4yhd2';
  st.innerHTML=PK?'signed as <b>'+esc(NPUB||PK.slice(0,24)+'…')+'</b> — <a href="#" id="impns">import nsec</a> · <a href="#" id="frogout">leave the pile</a>':'sign in with a nostr extension ("nostr login" above), or <a href="#" id="impns">import nsec</a> to feed the pile.';
  pile.appendChild(st);
